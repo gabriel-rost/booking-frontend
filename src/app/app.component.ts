@@ -1,8 +1,9 @@
 import { AsyncPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { AuthService } from './auth/auth.service';
+import { environment } from '../environments/environment';
 
 @Component({
   selector: 'app-root',
@@ -13,6 +14,7 @@ import { AuthService } from './auth/auth.service';
 })
 export class AppComponent {
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   readonly isAuthenticated$ = this.auth.isAuthenticated$;
   readonly isAdmin$ = this.isAuthenticated$.pipe(
@@ -22,6 +24,10 @@ export class AppComponent {
   readonly logoutError = signal<string | null>(null);
 
   login(): void {
+    if (environment.localAuth) {
+      void this.router.navigate(['/login']);
+      return;
+    }
     this.auth.login();
   }
 

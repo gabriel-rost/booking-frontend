@@ -8,7 +8,6 @@ Aplicação Angular 22 independente para interagir com a API Booking. O backend 
 - Java 21 (necessário para executar o OpenAPI Generator)
 - npm
 - Backend Booking em execução na porta 8080
-- Keycloak local em `http://localhost:8180` para login e ações autenticadas
 
 ## Executar localmente
 
@@ -17,16 +16,14 @@ npm ci
 npm start
 ```
 
-Abra `http://localhost:4200`. O catálogo de recursos, eventos e produtos pode ser consultado sem login. Reservar um recurso exige login. RSVP gratuito pode ser confirmado publicamente; RSVP pago exige que o usuário esteja autenticado com o papel `CUSTOMER` e use o mesmo e-mail da conta. Para acesso administrativo, o usuário precisa do papel de realm `ADMIN`.
+Abra `http://localhost:4200`. O perfil local vem com autenticação simulada e não exige Keycloak ou Docker. Na tela de login, escolha uma das contas de teste:
 
-No repositório backend, inicie o Keycloak seguindo o README. O realm local já importa dois usuários de teste:
+| Papel | E-mail |
+|---|---|
+| `ADMIN` | `booking-admin@example.test` |
+| `CUSTOMER` | `booking-customer@example.test` |
 
-| Papel | Usuário | E-mail | Senha local |
-|---|---|---|---|
-| `ADMIN` | `booking-admin` | `booking-admin@example.test` | `BookingAdminLocal123!` |
-| `CUSTOMER` | `booking-customer` | `booking-customer@example.test` | `BookingCustomerLocal123!` |
-
-Use o e-mail da conta `CUSTOMER` ao criar reservas ou confirmar RSVP pago. Essas credenciais previsíveis são somente para desenvolvimento local; não as reutilize em ambientes compartilhados ou produção.
+Use a conta `CUSTOMER` para reservas e RSVP pago; o formulário precisa usar o e-mail da conta. Use `ADMIN` para testar a área de gestão. A sessão local permanece no navegador até sair. Essa autenticação simulada é exclusiva do desenvolvimento local; para testar o fluxo OIDC real, configure o Keycloak conforme o README do backend.
 
 ## Jornadas disponíveis
 
