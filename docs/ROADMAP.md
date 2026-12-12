@@ -25,6 +25,9 @@ produtos. O PIX-MVP também não inicia uma cobrança bancária real.
 
 ### 1. Completar e validar a reserva de espaços
 
+**Status:** implementado no frontend; a disponibilidade efetiva continua sendo
+validada pelo backend no envio.
+
 **Escopo**
 
 - Usar o nome e o e-mail da conta autenticada como valores iniciais do
@@ -33,8 +36,8 @@ produtos. O PIX-MVP também não inicia uma cobrança bancária real.
   máxima informadas pelo recurso.
 - Mostrar estimativa do valor antes do envio e apresentar claramente o preço
   final devolvido pela API.
-- Avaliar a seleção de acompanhantes e adicionais que já são aceitos pelo
-  contrato.
+- Seleção de acompanhantes e adicionais permanece como evolução futura; esta
+  etapa cobre as regras básicas de datas e preço da estadia.
 - Explicar conflitos de disponibilidade e erros de regra sem apagar os dados
   preenchidos.
 

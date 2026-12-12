@@ -17,6 +17,7 @@ describe('AuthService', () => {
     environment.localAuth = false;
     const payload = btoa(JSON.stringify({
       realm_access: { roles: ['ADMIN', 'CUSTOMER'] },
+      name: 'Cliente de Teste',
       email: 'customer@example.com'
     }));
     const oidc = {
@@ -34,6 +35,7 @@ describe('AuthService', () => {
     await service.initialize();
 
     expect(service.isAuthenticatedSnapshot()).toBeTrue();
+    expect(service.nameSnapshot()).toBe('Cliente de Teste');
     expect(service.emailSnapshot()).toBe('customer@example.com');
     expect(service.hasRole('ADMIN')).toBeTrue();
     expect(service.hasRole('CUSTOMER')).toBeTrue();
@@ -77,6 +79,7 @@ describe('AuthService', () => {
     await service.initialize();
 
     expect(service.isAuthenticatedSnapshot()).toBeTrue();
+    expect(service.nameSnapshot()).toBe('Alex Administrador');
     expect(service.emailSnapshot()).toBe('booking-admin@example.test');
     expect(service.hasRole('ADMIN')).toBeTrue();
     expect(service.accessTokenSnapshot()).toBe('booking-local-admin');
@@ -99,6 +102,7 @@ describe('AuthService', () => {
     service.loginAs('CUSTOMER');
 
     expect(service.isAuthenticatedSnapshot()).toBeTrue();
+    expect(service.nameSnapshot()).toBe('Marina Costa');
     expect(service.emailSnapshot()).toBe('booking-customer@example.test');
     expect(service.accessTokenSnapshot()).toBe('booking-local-customer');
 

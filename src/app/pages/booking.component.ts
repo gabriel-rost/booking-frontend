@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -27,7 +28,7 @@ import { apiErrorMessage } from './api-error';
       @if (error) { <p class="notice" role="alert">{{ error }}</p> }
 
       @if (!booking) {
-        <form (ngSubmit)="createBooking()">
+        <form #bookingForm="ngForm" (ngSubmit)="createBooking()">
           <div class="form-grid">
             <label>Nome completo<input name="customerName" [(ngModel)]="customerName" required maxlength="160" autocomplete="name"></label>
             <label>E-mail<input name="customerEmail" [(ngModel)]="customerEmail" required type="email" maxlength="254" autocomplete="email"></label>
@@ -36,7 +37,23 @@ import { apiErrorMessage } from './api-error';
             <label>Check-in<input name="startDate" [(ngModel)]="startDate" type="datetime-local" required></label>
             <label>Check-out<input name="endDate" [(ngModel)]="endDate" type="datetime-local" required></label>
           </div>
-          <button class="primary-button" type="submit" [disabled]="busy || resourceLoading || !resource">
+          @if (resource) {
+            <p class="muted stay-rules">
+              Estadia mínima: {{ resource.minStayDays || 1 }} dia(s)
+              @if (resource.maxStayDays) { · Máxima: {{ resource.maxStayDays }} dia(s) }
+            </p>
+          }
+          @if (dateValidationError; as dateError) {
+            <p class="notice" role="alert">{{ dateError }}</p>
+          }
+          @if (estimatedTotal !== null) {
+            <p class="estimate">
+              Estimativa para {{ billableDays }} diária(s):
+              <strong>{{ currency(estimatedTotal) }}</strong>
+              <span>· valor final confirmado pela API</span>
+            </p>
+          }
+          <button class="primary-button" type="submit" [disabled]="busy || resourceLoading || !resource || bookingForm.invalid || !!dateValidationError">
             {{ busy ? 'Criando reserva…' : 'Criar reserva' }}
           </button>
         </form>
@@ -74,6 +91,10 @@ import { apiErrorMessage } from './api-error';
     .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1.5rem 0; }
     label { display: grid; gap: .4rem; color: #34443c; font-size: .9rem; font-weight: 700; }
     input { width: 100%; box-sizing: border-box; padding: .75rem; border: 1px solid #d5dad6; border-radius: .55rem; font: inherit; }
+    .stay-rules { margin: -.5rem 0 1rem; font-size: .85rem; }
+    .estimate { padding: .9rem 1rem; border-radius: .6rem; background: #edf4ef; color: #174e3c; }
+    .estimate strong { margin-left: .25rem; }
+    .estimate span { color: #66736c; font-size: .8rem; }
     .primary-button, .secondary-button { margin-top: .5rem; padding: .75rem 1rem; border: 0; border-radius: .6rem; background: #174e3c; color: white; font: inherit; font-weight: 700; cursor: pointer; }
     .secondary-button { background: #e8efe9; color: #174e3c; text-decoration: none; }
     button:disabled { opacity: .55; cursor: wait; }
@@ -112,6 +133,7 @@ export class BookingComponent implements OnInit {
   ngOnInit(): void {
     this.resourceId = this.route.snapshot.paramMap.get('resourceId') ?? '';
     this.customerEmail = this.auth.emailSnapshot() ?? '';
+    this.customerName = this.auth.nameSnapshot() ?? '';
     this.resourceApi.getResourceById(this.resourceId).subscribe({
       next: (resource) => {
         this.resource = resource;
@@ -127,8 +149,66 @@ export class BookingComponent implements OnInit {
     });
   }
 
+  get billableDays(): number | null {
+    const days = this.calendarDays;
+    return days === null ? null : Math.max(1, days);
+  }
+
+  get estimatedTotal(): number | null {
+    if (this.dateValidationError || !this.resource || this.billableDays === null
+      || this.resource.basePrice === undefined) {
+      return null;
+    }
+    return this.resource.basePrice * this.billableDays;
+  }
+
+  get dateValidationError(): string | null {
+    if (!this.startDate || !this.endDate) {
+      return null;
+    }
+
+    const start = new Date(this.startDate);
+    const end = new Date(this.endDate);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      return 'Informe datas de check-in e check-out válidas.';
+    }
+    if (end <= start) {
+      return 'O check-out precisa ser posterior ao check-in.';
+    }
+
+    const days = this.calendarDays;
+    if (days === null) {
+      return 'Não foi possível calcular a duração da estadia.';
+    }
+    if (this.resource?.type === 'ROOM' && days < 1) {
+      return 'Acomodação exige pelo menos uma diária.';
+    }
+
+    const minimum = this.resource?.minStayDays ?? 1;
+    if ((days > 0 && days < minimum) || (days === 0 && minimum > 1)) {
+      return `A estadia mínima deste espaço é de ${minimum} dia(s).`;
+    }
+
+    const maximum = this.resource?.maxStayDays;
+    if (maximum !== undefined && Math.max(1, days) > maximum) {
+      return `A estadia máxima deste espaço é de ${maximum} dia(s).`;
+    }
+
+    return null;
+  }
+
   createBooking(): void {
     if (this.busy || !this.resourceId) return;
+    if (!this.resource || !this.customerName.trim() || !this.customerEmail.trim()
+      || !this.startDate || !this.endDate) {
+      this.error = 'Preencha seu nome, e-mail, check-in e check-out.';
+      return;
+    }
+    if (this.dateValidationError) {
+      this.error = this.dateValidationError;
+      return;
+    }
+
     this.error = '';
     this.busy = true;
     const request: CreateBookingRequest = {
@@ -150,7 +230,7 @@ export class BookingComponent implements OnInit {
       },
       error: (error: unknown) => {
         console.error('Could not create the booking.', error);
-        this.error = apiErrorMessage(error, 'Não foi possível criar a reserva.');
+        this.error = this.bookingErrorMessage(error);
         this.busy = false;
         this.changeDetector.markForCheck();
       }
@@ -209,4 +289,45 @@ export class BookingComponent implements OnInit {
   currency(value?: number): string {
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value ?? 0);
   }
+
+  private get calendarDays(): number | null {
+    if (!this.startDate || !this.endDate) {
+      return null;
+    }
+    const start = calendarDateOrdinal(this.startDate);
+    const end = calendarDateOrdinal(this.endDate);
+    return start === null || end === null ? null : end - start;
+  }
+
+  private bookingErrorMessage(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      const message = error.error?.message;
+      const detail = typeof message === 'string' && message.trim().length > 0
+        ? message.trim()
+        : null;
+      if (error.status === 409) {
+        return detail
+          ? `Este espaço não está disponível para o período escolhido. ${detail}`
+          : 'Este espaço não está disponível para o período escolhido. Selecione outras datas.';
+      }
+      if (detail) {
+        return detail;
+      }
+    }
+    return apiErrorMessage(error, 'Não foi possível criar a reserva. Verifique os dados e tente novamente.');
+  }
+}
+
+function calendarDateOrdinal(value: string): number | null {
+  const date = value.slice(0, 10).split('-').map(Number);
+  if (date.length !== 3 || date.some(Number.isNaN)) {
+    return null;
+  }
+  const [year, month, day] = date;
+  const timestamp = Date.UTC(year, month - 1, day);
+  const parsed = new Date(timestamp);
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1
+    && parsed.getUTCDate() === day
+    ? Math.floor(timestamp / 86_400_000)
+    : null;
 }

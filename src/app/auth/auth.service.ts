@@ -7,6 +7,7 @@ type LocalRole = 'ADMIN' | 'CUSTOMER';
 
 interface LocalAccount {
   role: LocalRole;
+  name: string;
   email: string;
   accessToken: string;
 }
@@ -14,11 +15,13 @@ interface LocalAccount {
 const LOCAL_ACCOUNTS: Record<LocalRole, LocalAccount> = {
   ADMIN: {
     role: 'ADMIN',
+    name: 'Alex Administrador',
     email: 'booking-admin@example.test',
     accessToken: 'booking-local-admin'
   },
   CUSTOMER: {
     role: 'CUSTOMER',
+    name: 'Marina Costa',
     email: 'booking-customer@example.test',
     accessToken: 'booking-local-customer'
   }
@@ -134,6 +137,21 @@ export class AuthService {
 
     const email = this.tokenClaims()?.['email'];
     return typeof email === 'string' ? email : null;
+  }
+
+  nameSnapshot(): string | null {
+    if (environment.localAuth) {
+      return this.localAccount?.name ?? null;
+    }
+
+    const claims = this.tokenClaims();
+    const name = claims?.['name'];
+    if (typeof name === 'string' && name.trim().length > 0) {
+      return name;
+    }
+
+    const preferredUsername = claims?.['preferred_username'];
+    return typeof preferredUsername === 'string' ? preferredUsername : null;
   }
 
   isAuthenticatedSnapshot(): boolean {
