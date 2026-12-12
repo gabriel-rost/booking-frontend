@@ -1,0 +1,1124 @@
+openapi: 3.0.3
+info:
+  title: Booking API
+  description: API para gestão de reservas de espaços, eventos e acomodações.
+  version: 1.0.0
+servers:
+  - url: /api/v1
+    description: Servidor Local
+
+security:
+  - bearerAuth: []
+
+paths:
+  /bookings:
+    post:
+      tags:
+        - Booking
+      summary: Cria uma nova reserva (espaço ou ingresso)
+      description: Inicia uma reserva no estado PENDING com bloqueio temporário e TTL.
+      operationId: createBooking
+      parameters:
+        - name: X-Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+          description: Chave de idempotência única para prevenir requisições duplicadas.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
+      responses:
+        '201':
+          description: Reserva criada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+        '400':
+          description: Dados inválidos ou capacidade excedida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflito de datas/indisponibilidade (RESOURCE_ALREADY_BOOKED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      tags:
+        - Booking
+      summary: Lista ou busca reservas
+      operationId: listBookings
+      responses:
+        '200':
+          description: Lista de reservas retornada
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BookingResponse'
+
+  /bookings/{id}:
+    get:
+      tags:
+        - Booking
+      summary: Obtém detalhes de uma reserva pelo ID
+      operationId: getBookingById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Reserva encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+        '404':
+          description: Reserva não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /bookings/{id}/cancel:
+    post:
+      tags:
+        - Booking
+      summary: Cancela uma reserva existente
+      operationId: cancelBooking
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Reserva cancelada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+        '400':
+          description: Não é possível cancelar a reserva no estado atual
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Reserva não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /bookings/{id}/payments:
+    post:
+      tags: [Payment]
+      summary: Cria ou recupera a cobrança PIX de uma reserva
+      operationId: createBookingPayment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: X-Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '201':
+          description: Cobrança criada ou recuperada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponse'
+        '400':
+          description: Reserva não está pendente ou expirou
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Reserva não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /rsvps/{rsvpId}/payments:
+    post:
+      tags: [Payment]
+      summary: Cria ou recupera a cobrança PIX de um RSVP pago
+      operationId: createRsvpPayment
+      parameters:
+        - name: rsvpId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: X-Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '201':
+          description: Cobrança criada ou recuperada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponse'
+        '400':
+          description: RSVP não está aguardando pagamento ou expirou
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: RSVP não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /payments/{paymentId}:
+    get:
+      tags: [Payment]
+      summary: Consulta uma cobrança
+      operationId: getPaymentById
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Pagamento encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponse'
+        '404':
+          description: Pagamento não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /payments/webhooks/{gateway}:
+    post:
+      tags: [Payment]
+      summary: Recebe atualização autenticada do provedor de pagamento
+      description: Evento deduplicado por gatewayEventId. O segredo deve ser configurado em APP_PAYMENT_WEBHOOK_SECRET.
+      security:
+        - webhookSecret: []
+      operationId: receivePaymentWebhook
+      parameters:
+        - name: gateway
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Webhook-Secret
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentWebhookRequest'
+      responses:
+        '200':
+          description: Evento processado ou duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentWebhookResponse'
+        '401':
+          description: Segredo inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Webhook sem segredo configurado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /resources:
+    post:
+      tags:
+        - Resource
+      summary: Cadastra um recurso
+      operationId: createResource
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateResourceRequest'
+      responses:
+        '201':
+          description: Recurso criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceResponse'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags:
+        - Resource
+      summary: Lista recursos ativos
+      security: []
+      operationId: listResources
+      responses:
+        '200':
+          description: Lista de recursos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ResourceResponse'
+
+  /resources/{id}:
+    get:
+      tags:
+        - Resource
+      summary: Obtém um recurso
+      security: []
+      operationId: getResourceById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Recurso encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceResponse'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+        - Resource
+      summary: Remove logicamente um recurso
+      operationId: deleteResource
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Recurso removido
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /resources/{resourceId}/blocks:
+    post:
+      tags:
+        - ResourceBlock
+      summary: Cria um bloqueio administrativo
+      operationId: createResourceBlock
+      parameters:
+        - name: resourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateResourceBlockRequest'
+      responses:
+        '201':
+          description: Bloqueio criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceBlockResponse'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Período possui reservas existentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags:
+        - ResourceBlock
+      summary: Lista bloqueios de um recurso
+      operationId: listResourceBlocks
+      parameters:
+        - name: resourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lista de bloqueios
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ResourceBlockResponse'
+
+  /resources/{resourceId}/blocks/{blockId}:
+    delete:
+      tags:
+        - ResourceBlock
+      summary: Remove logicamente um bloqueio
+      operationId: deleteResourceBlock
+      parameters:
+        - name: resourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: blockId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Bloqueio removido
+        '404':
+          description: Bloqueio não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /products:
+    get:
+      tags: [Product]
+      summary: Lista produtos ativos do marketplace
+      operationId: listProducts
+      security: []
+      responses:
+        '200':
+          description: Catálogo de produtos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductResponse'
+    post:
+      tags: [Product]
+      summary: Cadastra um produto no marketplace
+      operationId: createProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveProductRequest'
+      responses:
+        '201':
+          description: Produto cadastrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+
+  /products/{id}:
+    put:
+      tags: [Product]
+      summary: Atualiza os dados e o estoque de um produto
+      operationId: updateProduct
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveProductRequest'
+      responses:
+        '200':
+          description: Produto atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '404':
+          description: Produto não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /events:
+    post:
+      tags: [Event]
+      summary: Cria um evento público ou particular
+      operationId: createEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEventRequest'
+      responses:
+        '201':
+          description: Evento criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags: [Event]
+      summary: Lista eventos públicos ativos
+      security: []
+      operationId: listEvents
+      responses:
+        '200':
+          description: Lista de eventos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventResponse'
+
+  /events/{eventId}/publish:
+    post:
+      tags: [Event]
+      summary: Publica um evento após validar lotes e capacidade
+      operationId: publishEvent
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Evento publicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '400':
+          description: Evento ou lotes inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflito de disponibilidade
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /events/{eventId}/ticket-categories:
+    post:
+      tags: [TicketCategory]
+      summary: Cria um lote de ingressos
+      operationId: createTicketCategory
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTicketCategoryRequest'
+      responses:
+        '201':
+          description: Lote criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketCategoryResponse'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Capacidade excedida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /invitations/{inviteCode}:
+    get:
+      tags: [EventRsvp]
+      summary: Consulta os detalhes básicos de um convite para evento particular
+      security: []
+      operationId: getPrivateEventInvitation
+      parameters:
+        - name: inviteCode
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Convite válido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivateEventInvitationResponse'
+        '404':
+          description: Convite não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /invitations/{inviteCode}/rsvps:
+    post:
+      tags: [EventRsvp]
+      summary: Confirma ou inicia RSVP para um convite de evento particular
+      description: RSVP gratuito pode ser público. RSVP pago exige autenticação CUSTOMER com e-mail igual ao do token e cria estado PENDING_PAYMENT até a confirmação pelo módulo de pagamentos.
+      security:
+        - {}
+        - bearerAuth: []
+      operationId: createPrivateEventRsvp
+      parameters:
+        - name: inviteCode
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEventRsvpRequest'
+      responses:
+        '201':
+          description: RSVP registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventRsvpResponse'
+        '400':
+          description: Dados inválidos, evento incompatível ou capacidade esgotada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Convite não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSecret:
+      type: apiKey
+      in: header
+      name: X-Webhook-Secret
+  schemas:
+    SaveProductRequest:
+      type: object
+      required: [name, price, stockQuantity]
+      properties:
+        name:
+          type: string
+          maxLength: 150
+        description:
+          type: string
+          maxLength: 1000
+        price:
+          type: number
+          format: double
+          minimum: 0.01
+        stockQuantity:
+          type: integer
+          minimum: 0
+
+    ProductResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+          format: double
+        stockQuantity:
+          type: integer
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateBookingRequest:
+      type: object
+      required:
+        - bookingType
+        - customerName
+        - customerEmail
+      properties:
+        bookingType:
+          type: string
+          enum: [RESOURCE_STAY, EVENT_TICKET]
+          example: RESOURCE_STAY
+        resourceId:
+          type: string
+          format: uuid
+          description: Obrigatório caso bookingType seja RESOURCE_STAY
+        eventId:
+          type: string
+          format: uuid
+          description: Obrigatório caso bookingType seja EVENT_TICKET
+        startDate:
+          type: string
+          format: date-time
+          description: Início da estadia/reserva
+        endDate:
+          type: string
+          format: date-time
+          description: Fim da estadia/reserva
+        customerName:
+          type: string
+          example: João Silva
+        customerEmail:
+          type: string
+          format: email
+          example: joao.silva@email.com
+        customerPhone:
+          type: string
+          example: "+5511999998888"
+        customerDocument:
+          type: string
+          example: "123.456.789-00"
+        guests:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuestRequest'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingItemRequest'
+
+    GuestRequest:
+      type: object
+      required:
+        - fullName
+      properties:
+        fullName:
+          type: string
+          example: Maria Silva
+        document:
+          type: string
+          example: "987.654.321-11"
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        isPrimary:
+          type: boolean
+          default: false
+
+    BookingItemRequest:
+      type: object
+      required:
+        - itemName
+        - quantity
+        - unitPrice
+      properties:
+        ticketCategoryId:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+          example: Ingresso VIP
+        quantity:
+          type: integer
+          minimum: 1
+          example: 2
+        unitPrice:
+          type: number
+          format: double
+          example: 150.00
+
+    BookingResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        bookingCode:
+          type: string
+          example: "BK-2026-A1B2C3"
+        bookingType:
+          type: string
+          enum: [RESOURCE_STAY, EVENT_TICKET]
+        status:
+          type: string
+          enum: [DRAFT, PENDING, CONFIRMED, CANCELED, COMPLETED]
+        resourceId:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        customerEmail:
+          type: string
+        customerPhone:
+          type: string
+        customerDocument:
+          type: string
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        totalAmount:
+          type: number
+          format: double
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateEventRequest:
+      type: object
+      required: [name, eventType, resourceId, startTime, endTime]
+      properties:
+        name: {type: string}
+        description: {type: string}
+        eventType:
+          type: string
+          enum: [PUBLIC_EVENT, PRIVATE_EVENT]
+        resourceId:
+          type: string
+          format: uuid
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        guestPayRequired:
+          type: boolean
+          default: false
+        guestTicketPrice:
+          type: number
+          format: double
+          minimum: 0.01
+
+    EventResponse:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        description: {type: string}
+        eventType: {type: string}
+        status: {type: string}
+        resourceId: {type: string, format: uuid}
+        startTime: {type: string, format: date-time}
+        endTime: {type: string, format: date-time}
+        inviteCode: {type: string}
+        guestPayRequired: {type: boolean}
+        guestTicketPrice: {type: number, format: double}
+        active: {type: boolean}
+        createdAt: {type: string, format: date-time}
+
+    PrivateEventInvitationResponse:
+      type: object
+      properties:
+        name: {type: string}
+        description: {type: string}
+        startTime: {type: string, format: date-time}
+        endTime: {type: string, format: date-time}
+        guestPayRequired: {type: boolean}
+        guestTicketPrice: {type: number, format: double}
+
+    CreateEventRsvpRequest:
+      type: object
+      required: [guestName, guestEmail]
+      properties:
+        guestName: {type: string, maxLength: 150}
+        guestEmail: {type: string, format: email, maxLength: 150}
+        guestPhone: {type: string, maxLength: 30}
+        guestDocument: {type: string, maxLength: 50}
+
+    EventRsvpResponse:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        eventId: {type: string, format: uuid}
+        guestName: {type: string}
+        guestEmail: {type: string}
+        status: {type: string, enum: [PENDING_PAYMENT, CONFIRMED, CANCELED]}
+        paymentRequired: {type: boolean}
+        amountDue: {type: number, format: double}
+        createdAt: {type: string, format: date-time}
+
+    CreateTicketCategoryRequest:
+      type: object
+      required: [name, price, totalQuantity]
+      properties:
+        name: {type: string}
+        price: {type: number, format: double}
+        totalQuantity:
+          type: integer
+          minimum: 1
+
+    TicketCategoryResponse:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        eventId: {type: string, format: uuid}
+        name: {type: string}
+        price: {type: number, format: double}
+        totalQuantity: {type: integer}
+        availableQuantity: {type: integer}
+        active: {type: boolean}
+        createdAt: {type: string, format: date-time}
+
+    PaymentResponse:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        bookingId: {type: string, format: uuid}
+        rsvpId: {type: string, format: uuid}
+        amount: {type: number, format: double}
+        paymentMethod: {type: string, enum: [PIX]}
+        status: {type: string, enum: [PENDING, APPROVED, REJECTED, REFUNDED, CANCELED]}
+        pixQrCode: {type: string, nullable: true}
+        pixCopyPaste:
+          type: string
+          description: Código simulado PIX-MVP; não é uma cobrança bancária real.
+        expiresAt: {type: string, format: date-time}
+        paidAt: {type: string, format: date-time, nullable: true}
+        createdAt: {type: string, format: date-time}
+
+    PaymentWebhookRequest:
+      type: object
+      required: [gatewayEventId, paymentId, status]
+      properties:
+        gatewayEventId: {type: string, maxLength: 150}
+        paymentId: {type: string, format: uuid}
+        gatewayTransactionId: {type: string, maxLength: 150}
+        status:
+          type: string
+          enum: [APPROVED, REJECTED]
+
+    PaymentWebhookResponse:
+      type: object
+      properties:
+        processed: {type: boolean}
+        payment:
+          $ref: '#/components/schemas/PaymentResponse'
+
+    CreateResourceRequest:
+      type: object
+      required: [name, type, capacity, basePrice]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+          enum: [ROOM, HALL, WAREHOUSE, OUTDOOR_AREA]
+        capacity:
+          type: integer
+          minimum: 1
+        basePrice:
+          type: number
+          format: double
+        minStayDays:
+          type: integer
+          minimum: 1
+          default: 1
+        maxStayDays:
+          type: integer
+          minimum: 1
+        defaultCheckinTime:
+          type: string
+          example: '14:00:00'
+        defaultCheckoutTime:
+          type: string
+          example: '11:00:00'
+
+    ResourceResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+        capacity:
+          type: integer
+        basePrice:
+          type: number
+          format: double
+        minStayDays:
+          type: integer
+        maxStayDays:
+          type: integer
+        defaultCheckinTime:
+          type: string
+        defaultCheckoutTime:
+          type: string
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateResourceBlockRequest:
+      type: object
+      required: [startTime, endTime, reason]
+      properties:
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        reason:
+          type: string
+
+    ResourceBlockResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        resourceId:
+          type: string
+          format: uuid
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          example: RESOURCE_ALREADY_BOOKED
+        message:
+          type: string
+          example: O recurso selecionado já possui reservas ou bloqueios no período selecionado.
+        timestamp:
+          type: string
+          format: date-time

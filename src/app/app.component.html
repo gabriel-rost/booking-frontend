@@ -1,0 +1,40 @@
+<header class="topbar">
+  <a class="brand" routerLink="/" aria-label="Booking - início">
+    <span class="brand-mark">B</span>
+    <span>booking<span class="brand-dot">.</span></span>
+  </a>
+
+  <nav aria-label="Navegação principal">
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Explorar</a>
+    @if (isAuthenticated$ | async) {
+      <a routerLink="/my-bookings" routerLinkActive="active">Minhas reservas</a>
+    }
+    @if (isAdmin$ | async) {
+      <a routerLink="/admin" routerLinkActive="active">Gestão</a>
+    }
+  </nav>
+
+  <div class="account">
+    @if (isAuthenticated$ | async) {
+      <button class="text-button" type="button" (click)="logout()">Sair</button>
+    } @else {
+      <button class="login-button" type="button" (click)="login()">Entrar</button>
+    }
+  </div>
+</header>
+
+@if (initializationError()) {
+  <div class="notice notice-error" role="alert">{{ initializationError() }}</div>
+}
+@if (logoutError()) {
+  <div class="notice notice-error" role="alert">{{ logoutError() }}</div>
+}
+
+<main class="page-shell">
+  <router-outlet />
+</main>
+
+<footer class="footer">
+  <span>Booking</span>
+  <span>Pagamentos PIX demonstrativos usam o provider PIX-MVP.</span>
+</footer>

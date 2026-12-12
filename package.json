@@ -1,0 +1,43 @@
+{
+  "name": "booking-frontend",
+  "version": "0.0.0",
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "npm run api:generate && ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "npm run api:generate && ng test --watch=false",
+    "api:sync": "node scripts/sync-openapi.mjs",
+    "api:generate": "openapi-generator-cli generate -i openapi/booking-api.yaml -g typescript-angular -o src/app/generated/api --additional-properties=ngVersion=22.0.0,providedInRoot=true,serviceSuffix=Api,withInterfaces=true && node scripts/normalize-generated.mjs"
+  },
+  "private": true,
+  "dependencies": {
+    "@angular/common": "22.3.3",
+    "@angular/compiler": "22.3.3",
+    "@angular/core": "22.3.3",
+    "@angular/forms": "22.3.3",
+    "@angular/platform-browser": "22.3.3",
+    "@angular/router": "22.3.3",
+    "angular-auth-oidc-client": "22.0.3",
+    "rxjs": "~7.8.2",
+    "tslib": "^2.3.0",
+    "zone.js": "~0.16.4"
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.1",
+    "@angular/cli": "22.3.1",
+    "@angular/compiler-cli": "22.3.3",
+    "@openapitools/openapi-generator-cli": "2.44.1",
+    "@types/jasmine": "~5.1.0",
+    "jasmine-core": "~5.1.0",
+    "karma": "~6.4.0",
+    "karma-chrome-launcher": "~3.2.0",
+    "karma-coverage": "~2.2.0",
+    "karma-jasmine": "~5.1.0",
+    "karma-jasmine-html-reporter": "~2.1.0",
+    "typescript": "6.0.3"
+  }
+}
