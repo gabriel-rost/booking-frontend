@@ -50,6 +50,11 @@ npm run api:generate
 
 O sync rejeita nomes de branch para manter builds reproduzíveis. Se o repositório backend for privado, defina `GITHUB_TOKEN` com permissão de leitura antes de sincronizar. Revise e versione juntos o snapshot atualizado e os arquivos gerados. O cliente é gerado em `src/app/generated/api`.
 
+## Próximos passos
+
+O [plano de evolução do frontend](docs/ROADMAP.md) descreve as jornadas
+priorizadas, critérios de aceite e mudanças de API necessárias.
+
 ## Entregas incluídas
 
 - Exploração pública de recursos, eventos e catálogo de produtos.
