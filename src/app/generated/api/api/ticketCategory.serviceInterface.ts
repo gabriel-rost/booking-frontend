@@ -33,4 +33,11 @@ export interface TicketCategoryApiInterface {
      */
     createTicketCategory(eventId: string, createTicketCategoryRequest: CreateTicketCategoryRequest, extraHttpRequestParams?: any): Observable<TicketCategoryResponse>;
 
+    /**
+     * Lista lotes públicos disponíveis de um evento
+     *
+     * @param eventId
+     */
+    listTicketCategories(eventId: string, extraHttpRequestParams?: any): Observable<Array<TicketCategoryResponse>>;
+
 }

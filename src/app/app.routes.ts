@@ -21,6 +21,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/booking.component').then((module) => module.BookingComponent)
   },
   {
+    path: 'event/:eventId',
+    canActivate: [authenticatedGuard],
+    loadComponent: () => import('./pages/event.component').then((module) => module.EventComponent)
+  },
+  {
     path: 'my-bookings',
     canActivate: [authenticatedGuard],
     loadComponent: () => import('./pages/my-bookings.component').then((module) => module.MyBookingsComponent)

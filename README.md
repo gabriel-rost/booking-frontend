@@ -30,6 +30,7 @@ Use a conta `CUSTOMER` para reservas e RSVP pago; o formulário precisa usar o e
 - `/`: exploração pública de recursos, eventos e catálogo de produtos.
 - `/booking/:resourceId`: reserva autenticada de espaço, geração do PIX demonstrativo e consulta do status.
 - `/my-bookings`: consulta e cancelamento das próprias reservas autenticadas.
+- `/event/:eventId`: seleção de lote, compra de ingresso público e geração de PIX.
 - `/invite/:inviteCode`: consulta do convite e RSVP público ou pago para evento privado.
 - `/admin`: cadastro de recursos, eventos, lotes de ingresso e produtos; protegido pelo papel `ADMIN`.
 

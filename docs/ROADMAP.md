@@ -81,6 +81,9 @@ retomada após recarregar a página.
 
 ### 3. Concluir a compra de ingressos para eventos públicos
 
+**Status:** em implementação; o backend agora permite consultar lotes públicos
+disponíveis e o frontend possui o fluxo inicial de seleção e compra.
+
 **Escopo**
 
 - Adicionar detalhes do evento com lotes, preço, disponibilidade e quantidade.

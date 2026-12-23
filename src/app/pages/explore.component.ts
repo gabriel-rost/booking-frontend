@@ -58,9 +58,11 @@ import { apiErrorMessage } from './api-error';
               <h3>{{ event.name }}</h3>
               <p class="description">{{ event.description || 'Confira a programação deste evento.' }}</p>
               <div class="meta"><span>{{ date(event.startTime) }}</span>
-                @if (event.guestPayRequired) { <strong>{{ currency(event.guestTicketPrice) }} / ingresso</strong> }
-                @else { <strong>Entrada gratuita</strong> }
+                <strong>{{ event.guestPayRequired ? 'Evento privado ou reserva de RSVP' : 'Ingressos disponíveis' }}</strong>
               </div>
+              @if (event.id) {
+                <a class="button" [routerLink]="['/event', event.id]">Ver ingressos</a>
+              }
             </article>
           }
         </div>
