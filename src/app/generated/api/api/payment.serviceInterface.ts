@@ -43,6 +43,13 @@ export interface PaymentApiInterface {
     createRsvpPayment(rsvpId: string, xIdempotencyKey: string, extraHttpRequestParams?: any): Observable<PaymentResponse>;
 
     /**
+     * Consulta a cobrança mais recente de uma reserva
+     *
+     * @param id
+     */
+    getBookingPayment(id: string, extraHttpRequestParams?: any): Observable<PaymentResponse>;
+
+    /**
      * Consulta uma cobrança
      *
      * @param paymentId

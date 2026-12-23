@@ -127,6 +127,30 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
   /bookings/{id}/payments:
+    get:
+      tags: [Payment]
+      summary: Consulta a cobrança mais recente de uma reserva
+      operationId: getBookingPayment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Cobrança encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponse'
+        '404':
+          description: Reserva ou cobrança não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       tags: [Payment]
       summary: Cria ou recupera a cobrança PIX de uma reserva

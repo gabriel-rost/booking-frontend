@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { BookingApi } from '../generated/api';
+import { BookingApi, PaymentApi } from '../generated/api';
 import { BookingResponse } from '../generated/api/model/models';
 import { MyBookingsComponent } from './my-bookings.component';
 
@@ -19,10 +19,28 @@ describe('MyBookingsComponent', () => {
       listBookings: jasmine.createSpy('listBookings').and.returnValue(of([booking])),
       cancelBooking: jasmine.createSpy('cancelBooking').and.returnValue(of({ ...booking, status: 'CANCELED' }))
     };
+    const paymentApi = {
+      getBookingPayment: jasmine.createSpy('getBookingPayment').and.returnValue(of({
+        id: 'payment-1',
+        bookingId: 'booking-1',
+        status: 'PENDING',
+        pixCopyPaste: 'PIX-MVP:demo'
+      })),
+      createBookingPayment: jasmine.createSpy('createBookingPayment').and.returnValue(of({
+        id: 'payment-1',
+        bookingId: 'booking-1',
+        status: 'PENDING',
+        pixCopyPaste: 'PIX-MVP:demo'
+      }))
+    };
 
     TestBed.configureTestingModule({
       imports: [MyBookingsComponent],
-      providers: [provideRouter([]), { provide: BookingApi, useValue: bookingApi }]
+      providers: [
+        provideRouter([]),
+        { provide: BookingApi, useValue: bookingApi },
+        { provide: PaymentApi, useValue: paymentApi }
+      ]
     });
 
     const fixture = TestBed.createComponent(MyBookingsComponent);

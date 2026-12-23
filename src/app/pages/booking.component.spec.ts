@@ -34,7 +34,12 @@ describe('BookingComponent', () => {
         },
         { provide: ResourceApi, useValue: { getResourceById: () => of(resource) } },
         { provide: BookingApi, useValue: { createBooking } },
-        { provide: PaymentApi, useValue: {} },
+        {
+          provide: PaymentApi,
+          useValue: {
+            getBookingPayment: () => throwError(() => new HttpErrorResponse({ status: 404 }))
+          }
+        },
         {
           provide: AuthService,
           useValue: {

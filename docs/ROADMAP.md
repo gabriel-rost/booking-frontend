@@ -50,6 +50,10 @@ validada pelo backend no envio.
 
 ### 2. Permitir retomar e acompanhar pagamentos
 
+**Status:** integração backend/frontend implementada para consulta da cobrança
+mais recente de uma reserva; permanece pendente o tratamento de estados
+históricos e atualização por webhook em tempo real.
+
 **Escopo**
 
 - Ligar a cobrança criada à reserva e tornar o estado de pagamento acessível

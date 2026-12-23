@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
-import { BookingApi } from '../generated/api';
-import { BookingResponse } from '../generated/api/model/models';
+import { HttpErrorResponse } from '@angular/common/http';
+import { BookingApi, PaymentApi } from '../generated/api';
+import { BookingResponse, PaymentResponse } from '../generated/api/model/models';
 import { apiErrorMessage } from './api-error';
 
 @Component({
@@ -33,6 +34,24 @@ import { apiErrorMessage } from './api-error';
               <p><strong>Valor</strong> {{ currency(booking.totalAmount) }}</p>
               @if (booking.expiresAt && booking.status === 'PENDING') { <p><strong>Expira em</strong> {{ date(booking.expiresAt) }}</p> }
             </div>
+            @if (booking.status === 'PENDING' && booking.id) {
+              @if (payments[booking.id]) {
+                <div class="payment">
+                  <p><strong>PIX · {{ payments[booking.id].status }}</strong></p>
+                  @if (payments[booking.id].pixCopyPaste) {
+                    <p class="pix-code">{{ payments[booking.id].pixCopyPaste }}</p>
+                    <button class="copy-button" type="button" (click)="copyPix(payments[booking.id])">Copiar código PIX</button>
+                  }
+                  <button class="secondary-button" type="button" (click)="refreshPayment(booking)" [disabled]="paymentBusyId === booking.id">
+                    {{ paymentBusyId === booking.id ? 'Atualizando…' : 'Atualizar pagamento' }}
+                  </button>
+                </div>
+              } @else {
+                <button class="secondary-button" type="button" (click)="createPayment(booking)" [disabled]="paymentBusyId === booking.id">
+                  {{ paymentBusyId === booking.id ? 'Gerando PIX…' : 'Gerar pagamento PIX' }}
+                </button>
+              }
+            }
             @if (canCancel(booking)) {
               <button class="cancel-button" type="button" (click)="cancel(booking)" [disabled]="busyId === booking.id">
                 {{ busyId === booking.id ? 'Cancelando…' : 'Cancelar reserva' }}
@@ -62,15 +81,21 @@ import { apiErrorMessage } from './api-error';
     .notice { padding: .8rem 1rem; border-radius: .6rem; }
     .error { background: #fff1ed; color: #9c2f19; }
     .success { background: #edf4ef; color: #174e3c; }
+    .payment { margin-top: .8rem; padding: .8rem; border-radius: .6rem; background: #f5f8f5; }
+    .pix-code { overflow-wrap: anywhere; font-size: .8rem; }
+    .copy-button { margin-right: .5rem; padding: .55rem .75rem; border: 1px solid #174e3c; border-radius: .55rem; background: #fff; color: #174e3c; font: inherit; font-weight: 700; cursor: pointer; }
   `]
 })
 export class MyBookingsComponent implements OnInit {
   private readonly bookingApi = inject(BookingApi);
+  private readonly paymentApi = inject(PaymentApi);
   private readonly changeDetector = inject(ChangeDetectorRef);
 
   bookings: BookingResponse[] = [];
+  payments: Record<string, PaymentResponse> = {};
   loading = true;
   busyId: string | null = null;
+  paymentBusyId: string | null = null;
   error = '';
   message = '';
 
@@ -85,7 +110,13 @@ export class MyBookingsComponent implements OnInit {
     this.bookingApi.listBookings().subscribe({
       next: (bookings) => {
         this.bookings = bookings;
+        this.payments = {};
         this.loading = false;
+        for (const booking of bookings) {
+          if (booking.status === 'PENDING' && booking.id) {
+            this.loadPayment(booking.id);
+          }
+        }
         this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
@@ -120,6 +151,64 @@ export class MyBookingsComponent implements OnInit {
 
   canCancel(booking: BookingResponse): boolean {
     return booking.status === 'PENDING' || booking.status === 'CONFIRMED';
+  }
+
+  createPayment(booking: BookingResponse): void {
+    if (!booking.id || this.paymentBusyId) return;
+    this.paymentBusyId = booking.id;
+    this.error = '';
+    this.paymentApi.createBookingPayment(booking.id, crypto.randomUUID()).subscribe({
+      next: (payment) => {
+        this.payments = { ...this.payments, [booking.id!]: payment };
+        this.paymentBusyId = null;
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.paymentBusyId = null;
+        this.error = apiErrorMessage(error, 'Não foi possível gerar o pagamento PIX.');
+        this.changeDetector.markForCheck();
+      }
+    });
+  }
+
+  refreshPayment(booking: BookingResponse): void {
+    if (!booking.id || this.paymentBusyId) return;
+    this.paymentBusyId = booking.id;
+    this.error = '';
+    this.loadPayment(booking.id, true);
+  }
+
+  async copyPix(payment: PaymentResponse): Promise<void> {
+    if (!payment.pixCopyPaste) return;
+    try {
+      await navigator.clipboard.writeText(payment.pixCopyPaste);
+      this.message = 'Código PIX copiado.';
+      this.changeDetector.markForCheck();
+    } catch (error) {
+      console.error('Could not copy PIX code.', error);
+      this.error = 'Não foi possível copiar o código PIX.';
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  private loadPayment(bookingId: string, refresh = false): void {
+    this.paymentApi.getBookingPayment(bookingId).subscribe({
+      next: (payment) => {
+        this.payments = { ...this.payments, [bookingId]: payment };
+        if (refresh) {
+          this.message = 'Status do pagamento atualizado.';
+        }
+        this.paymentBusyId = null;
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.paymentBusyId = null;
+        if (!(error instanceof HttpErrorResponse) || error.status !== 404) {
+          this.error = apiErrorMessage(error, 'Não foi possível consultar o pagamento.');
+        }
+        this.changeDetector.markForCheck();
+      }
+    });
   }
 
   date(value: string): string {

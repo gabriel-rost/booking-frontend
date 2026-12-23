@@ -226,6 +226,7 @@ export class BookingComponent implements OnInit {
       next: (booking) => {
         this.booking = booking;
         this.busy = false;
+        this.loadExistingPayment();
         this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
@@ -284,6 +285,21 @@ export class BookingComponent implements OnInit {
       this.error = 'Não foi possível copiar o código. Selecione e copie o texto manualmente.';
       this.changeDetector.markForCheck();
     }
+  }
+
+  private loadExistingPayment(): void {
+    if (!this.booking?.id) return;
+    this.paymentApi.getBookingPayment(this.booking.id).subscribe({
+      next: (payment) => {
+        this.payment = payment;
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => {
+        if (!(error instanceof HttpErrorResponse) || error.status !== 404) {
+          console.error('Could not load existing booking payment.', error);
+        }
+      }
+    });
   }
 
   currency(value?: number): string {
