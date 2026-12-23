@@ -34,6 +34,13 @@ export interface TicketCategoryApiInterface {
     createTicketCategory(eventId: string, createTicketCategoryRequest: CreateTicketCategoryRequest, extraHttpRequestParams?: any): Observable<TicketCategoryResponse>;
 
     /**
+     * Lista todos os lotes ativos de um evento para administração
+     *
+     * @param eventId
+     */
+    listManagedTicketCategories(eventId: string, extraHttpRequestParams?: any): Observable<Array<TicketCategoryResponse>>;
+
+    /**
      * Lista lotes públicos disponíveis de um evento
      *
      * @param eventId

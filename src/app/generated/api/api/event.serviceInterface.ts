@@ -39,6 +39,12 @@ export interface EventApiInterface {
     listEvents(extraHttpRequestParams?: any): Observable<Array<EventResponse>>;
 
     /**
+     * Lista todos os eventos ativos para administração
+     *
+     */
+    listManagedEvents(extraHttpRequestParams?: any): Observable<Array<EventResponse>>;
+
+    /**
      * Publica um evento após validar lotes e capacidade
      *
      * @param eventId

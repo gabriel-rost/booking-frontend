@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { BookingResponse, CreateEventRequest, CreateResourceBlockRequest, CreateResourceRequest, CreateTicketCategoryRequest, EventResponse, PaymentResponse, ProductResponse, ResourceBlockResponse, ResourceResponse, SaveProductRequest } from '../generated/api/model/models';
+import { BookingResponse, CreateEventRequest, CreateResourceBlockRequest, CreateResourceRequest, CreateTicketCategoryRequest, EventResponse, PaymentResponse, ProductResponse, ResourceBlockResponse, ResourceResponse, SaveProductRequest, TicketCategoryResponse } from '../generated/api/model/models';
 import { BookingApi, EventApi, PaymentApi, ProductApi, ResourceApi, ResourceBlockApi, TicketCategoryApi } from '../generated/api';
 import { apiErrorMessage } from './api-error';
 
@@ -101,7 +101,7 @@ import { apiErrorMessage } from './api-error';
       </form>
 
       <div class="records">
-        <h3>Eventos criados nesta sessão</h3>
+        <h3>Eventos cadastrados</h3>
         @for (event of events; track event.id) {
           <article class="event-record">
             <p><strong>{{ event.name }}</strong> · {{ event.status }}</p>
@@ -110,6 +110,12 @@ import { apiErrorMessage } from './api-error';
               <button class="secondary-button" type="button" (click)="publishEvent(event)" [disabled]="busy">Publicar evento</button>
             }
             @if (event.id) {
+              @if (ticketCategories[event.id]?.length) {
+                <p>Lotes:</p>
+                @for (category of ticketCategories[event.id]; track category.id) {
+                  <p><strong>{{ category.name }}</strong> · {{ currency(category.price) }} · {{ category.availableQuantity }}/{{ category.totalQuantity }} disponíveis</p>
+                }
+              }
               <form class="ticket-form" (ngSubmit)="createTicketCategory(event)">
                 <h4>Criar lote de ingressos</h4>
                 <label>Nome do lote<input [name]="'ticketName-' + event.id" [(ngModel)]="ticketForms[event.id].name" required maxlength="120"></label>
@@ -122,7 +128,7 @@ import { apiErrorMessage } from './api-error';
             }
           </article>
         }
-        @if (!events.length) { <p class="muted">Nenhum evento criado nesta sessão.</p> }
+        @if (!events.length) { <p class="muted">Nenhum evento cadastrado.</p> }
       </div>
     </section>
 
@@ -230,6 +236,7 @@ export class AdminComponent implements OnInit {
   blocks: ResourceBlockResponse[] = [];
   products: ProductResponse[] = [];
   events: EventResponse[] = [];
+  ticketCategories: Record<string, TicketCategoryResponse[]> = {};
   ticketForms: Record<string, { name: string; price: number; totalQuantity: number }> = {};
   productForms: Record<string, { price: number; stockQuantity: number }> = {};
   managedBooking: BookingResponse | null = null;
@@ -282,6 +289,31 @@ export class AdminComponent implements OnInit {
         this.changeDetector.markForCheck();
       },
       error: (error: unknown) => this.reportError(error, 'Não foi possível carregar os produtos.')
+    });
+    this.loadManagedEvents();
+  }
+
+  loadManagedEvents(): void {
+    this.eventApi.listManagedEvents().subscribe({
+      next: (events) => {
+        this.events = events;
+        for (const event of events) {
+          if (event.id) this.loadManagedTicketCategories(event.id);
+        }
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.reportError(error, 'Não foi possível carregar os eventos.')
+    });
+  }
+
+  loadManagedTicketCategories(eventId: string): void {
+    this.ticketCategoryApi.listManagedTicketCategories(eventId).subscribe({
+      next: (categories) => {
+        this.ticketCategories = { ...this.ticketCategories, [eventId]: categories };
+        this.ticketForms[eventId] ??= { name: 'Lote inicial', price: 0, totalQuantity: 1 };
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.reportError(error, 'Não foi possível carregar os lotes do evento.')
     });
   }
 
@@ -342,6 +374,7 @@ export class AdminComponent implements OnInit {
     this.run('ticket', this.ticketCategoryApi.createTicketCategory(event.id, request), () => {
       this.success = `Lote adicionado ao evento ${event.name}.`;
       this.ticketForms[event.id!] = { ...values, name: '' };
+      this.loadManagedTicketCategories(event.id!);
     }, 'Não foi possível criar o lote.');
   }
 

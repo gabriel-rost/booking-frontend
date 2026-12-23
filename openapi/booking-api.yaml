@@ -604,6 +604,21 @@ paths:
                 items:
                   $ref: '#/components/schemas/EventResponse'
 
+  /events/manage:
+    get:
+      tags: [Event]
+      summary: Lista todos os eventos ativos para administração
+      operationId: listManagedEvents
+      responses:
+        '200':
+          description: Eventos administrativos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventResponse'
+
   /events/{eventId}/publish:
     post:
       tags: [Event]
@@ -700,6 +715,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /events/{eventId}/ticket-categories/manage:
+    get:
+      tags: [TicketCategory]
+      summary: Lista todos os lotes ativos de um evento para administração
+      operationId: listManagedTicketCategories
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lotes administrativos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TicketCategoryResponse'
+        '404':
+          description: Evento não encontrado
 
   /invitations/{inviteCode}:
     get:

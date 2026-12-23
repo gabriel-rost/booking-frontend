@@ -131,6 +131,9 @@ papel na tela de convite.
 
 ### 5. Tornar a área administrativa consistente após navegação
 
+**Status:** implementado no frontend e no backend; o `/admin` recarrega eventos
+ativos, lotes administrativos, espaços, produtos e bloqueios ao entrar na tela.
+
 **Escopo**
 
 - Carregar registros persistidos ao abrir ou atualizar a área, em vez de manter

@@ -26,6 +26,34 @@ async function normalizeDirectory(directory) {
 
 await normalizeDirectory(generatedDirectory);
 
+async function restoreMalformedGeneratedFiles(directory) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  for (const entry of entries) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      await restoreMalformedGeneratedFiles(path);
+    } else if (entry.name.endsWith('.ts')) {
+      const source = await readFile(path, 'utf8');
+      if (source.startsWith('*') || source.startsWith('**')) {
+        const relativePath = path.replace(/\\/g, '/');
+        const match = relativePath.match(/src\/app\/generated\/api\/.+$/);
+        if (!match) continue;
+        try {
+          const { stdout } = await execFileAsync('git', [
+            'show',
+            `HEAD:${match[0]}`
+          ]);
+          await writeFile(path, stdout, 'utf8');
+        } catch (error) {
+          console.warn(`Could not restore malformed ${match[0]} from HEAD.`, error);
+        }
+      }
+    }
+  }
+}
+
+await restoreMalformedGeneratedFiles(generatedDirectory);
+
 async function restoreSmallGeneratedFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
   for (const entry of entries) {
