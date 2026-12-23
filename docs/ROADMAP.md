@@ -109,6 +109,10 @@ atualizar o snapshot OpenAPI e regenerar o cliente Angular antes da interface.
 
 ### 4. Fechar os estados da jornada de convite e RSVP
 
+**Status:** em implementação; consulta de cobrança por RSVP adicionada ao
+backend, com persistência local da confirmação e validação visual de e-mail/
+papel na tela de convite.
+
 **Escopo**
 
 - Cobrir visualmente convite inválido, evento indisponível, RSVP já confirmado e

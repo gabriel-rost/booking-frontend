@@ -57,6 +57,13 @@ export interface PaymentApiInterface {
     getPaymentById(paymentId: string, extraHttpRequestParams?: any): Observable<PaymentResponse>;
 
     /**
+     * Consulta a cobrança mais recente de um RSVP
+     *
+     * @param rsvpId
+     */
+    getRsvpPayment(rsvpId: string, extraHttpRequestParams?: any): Observable<PaymentResponse>;
+
+    /**
      * Recebe atualização autenticada do provedor de pagamento
      * Evento deduplicado por gatewayEventId. O segredo deve ser configurado em APP_PAYMENT_WEBHOOK_SECRET.
      * @param gateway

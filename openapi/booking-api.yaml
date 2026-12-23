@@ -189,6 +189,30 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
   /rsvps/{rsvpId}/payments:
+    get:
+      tags: [Payment]
+      summary: Consulta a cobrança mais recente de um RSVP
+      operationId: getRsvpPayment
+      parameters:
+        - name: rsvpId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Cobrança encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponse'
+        '404':
+          description: RSVP ou cobrança não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       tags: [Payment]
       summary: Cria ou recupera a cobrança PIX de um RSVP pago

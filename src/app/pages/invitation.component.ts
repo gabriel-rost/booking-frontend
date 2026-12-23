@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -30,7 +31,9 @@ import { apiErrorMessage } from './api-error';
         @if (!rsvp) {
           @if (invitation.guestPayRequired && !canPay) {
             <p class="notice">Para confirmar um RSVP pago, entre com uma conta CUSTOMER usando o e-mail associado a ela.</p>
-            <button class="primary-button" type="button" (click)="login()">Entrar com Keycloak</button>
+            <button class="primary-button" type="button" (click)="login()">Entrar para confirmar RSVP pago</button>
+          } @else if (invitation.guestPayRequired && !emailMatchesAccount) {
+            <p class="notice">O e-mail informado precisa corresponder à conta CUSTOMER autenticada.</p>
           } @else {
             <form (ngSubmit)="confirmRsvp()">
               <label>Nome completo<input name="guestName" [(ngModel)]="guestName" required maxlength="160" autocomplete="name"></label>
@@ -103,23 +106,40 @@ export class InvitationComponent implements OnInit {
   guestDocument = '';
   private inviteCode = '';
   private paymentKey = '';
+  private readonly rsvpSessionPrefix = 'booking.rsvp.';
 
   get canPay(): boolean {
     return this.auth.isAuthenticatedSnapshot() && this.auth.hasRole('CUSTOMER');
   }
 
+  authEmail(): string | null {
+    return this.auth.emailSnapshot();
+  }
+
+  get emailMatchesAccount(): boolean {
+    const accountEmail = this.authEmail();
+    return !this.guestEmail.trim()
+      || !accountEmail
+      || this.guestEmail.trim().toLowerCase() === accountEmail.toLowerCase();
+  }
+
   ngOnInit(): void {
     this.inviteCode = this.route.snapshot.paramMap.get('inviteCode') ?? '';
     this.guestEmail = this.auth.emailSnapshot() ?? '';
+    this.guestName = this.auth.nameSnapshot() ?? '';
     this.rsvpApi.getPrivateEventInvitation(this.inviteCode).subscribe({
       next: (invitation) => {
         this.invitation = invitation;
         this.loading = false;
+        this.restoreRsvp();
         this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         console.error('Could not load the event invitation.', error);
         this.error = apiErrorMessage(error, 'Não foi possível carregar o convite.');
+        if (error instanceof HttpErrorResponse && error.status === 404) {
+          this.error = 'Convite inválido, expirado ou indisponível.';
+        }
         this.loading = false;
         this.changeDetector.markForCheck();
       }
@@ -131,7 +151,13 @@ export class InvitationComponent implements OnInit {
   }
 
   confirmRsvp(): void {
-    if (this.busy || !this.inviteCode || (this.invitation?.guestPayRequired && !this.canPay)) return;
+    if (this.busy || !this.inviteCode
+      || (this.invitation?.guestPayRequired && (!this.canPay
+        || this.guestEmail.trim().toLowerCase() !== (this.authEmail()?.toLowerCase() ?? '')))) return;
+    if (!this.guestName.trim() || !this.guestEmail.trim()) {
+      this.error = 'Informe nome e e-mail para confirmar o convite.';
+      return;
+    }
     this.error = '';
     this.busy = true;
     const request: CreateEventRsvpRequest = {
@@ -144,7 +170,16 @@ export class InvitationComponent implements OnInit {
     this.rsvpApi.createPrivateEventRsvp(this.inviteCode, request).subscribe({
       next: (rsvp) => {
         this.rsvp = rsvp;
+        if (rsvp.id) {
+          sessionStorage.setItem(this.rsvpSessionKey(), JSON.stringify({
+            id: rsvp.id,
+            status: rsvp.status
+          }));
+        }
         this.busy = false;
+        if (rsvp.status === 'PENDING_PAYMENT' && rsvp.id) {
+          this.loadRsvpPayment(rsvp.id);
+        }
         this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
@@ -177,9 +212,9 @@ export class InvitationComponent implements OnInit {
   }
 
   refreshPayment(): void {
-    if (this.busy || !this.payment?.id) return;
+    if (this.busy || !this.rsvp?.id) return;
     this.busy = true;
-    this.paymentApi.getPaymentById(this.payment.id).subscribe({
+    this.paymentApi.getRsvpPayment(this.rsvp.id).subscribe({
       next: (payment) => {
         this.payment = payment;
         this.busy = false;
@@ -192,6 +227,47 @@ export class InvitationComponent implements OnInit {
         this.changeDetector.markForCheck();
       }
     });
+  }
+
+  private restoreRsvp(): void {
+    const saved = sessionStorage.getItem(this.rsvpSessionKey());
+    if (!saved) return;
+    try {
+      const state = JSON.parse(saved) as { id: string; status: EventRsvpResponse.StatusEnum };
+      if (!state.id) return;
+      this.rsvp = { id: state.id, status: state.status };
+      if (state.status === 'PENDING_PAYMENT') {
+        this.loadRsvpPayment(state.id);
+      }
+    } catch (error) {
+      console.error('Could not restore RSVP session.', error);
+      sessionStorage.removeItem(this.rsvpSessionKey());
+    }
+  }
+
+  private loadRsvpPayment(rsvpId: string): void {
+    this.paymentApi.getRsvpPayment(rsvpId).subscribe({
+      next: (payment) => {
+        this.payment = payment;
+        if (payment.status === 'APPROVED' && this.rsvp) {
+          this.rsvp = { ...this.rsvp, status: 'CONFIRMED' };
+          sessionStorage.setItem(this.rsvpSessionKey(), JSON.stringify({
+            id: rsvpId,
+            status: 'CONFIRMED'
+          }));
+        }
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => {
+        if (!(error instanceof HttpErrorResponse) || error.status !== 404) {
+          console.error('Could not load RSVP payment.', error);
+        }
+      }
+    });
+  }
+
+  private rsvpSessionKey(): string {
+    return `${this.rsvpSessionPrefix}${this.inviteCode}`;
   }
 
   async copyPixCode(): Promise<void> {
